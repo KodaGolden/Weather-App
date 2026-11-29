@@ -13,34 +13,39 @@ public class Main {
         IO.println("Welcome to the average temperature calculator!");
 
         // take in location and convert it to latitude and longitude coordinates
+        // asks continuously until valid input is given
         String location;
-        double[] coordinates;
+        String[] locationData;
         try {
             while (true) {
                 location = IO.readln("Enter location (City):\n");
-                coordinates = getCoordinates(location);
-                if (coordinates[0] != -1) {
+                locationData = getCoordinates(location);
+                if (!locationData[0].equals("-1")) {    // able to send api call and get coordinates back
                     break;
                 } else {
                     IO.println("Invalid city");
                 }
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException e) {      // api call failed for some reason outside of invalid input
             IO.println("Could not get location data.");
             return;
         }
+        double[] coordinates = new double[] {Double.parseDouble(locationData[0]), Double.parseDouble(locationData[1])};
+        String country = locationData[2];
+        location = locationData[3];
 
         // take in time period
+        // asks continuously until valid input is given
         String timePeriod;
         int startTime;
         int endTime;
         while (true) {
-            try {
+            try {       // makes sure numbers were given
                 timePeriod = IO.readln("Enter time period (hours 00-23):\n");
                 String[] hours = timePeriod.split("-");
                 startTime = Integer.parseInt((hours[0].trim()));
                 endTime = Integer.parseInt((hours[1].trim()));
-                if (endTime >= startTime && startTime >= 0 && startTime <= 23 && endTime <= 23) {
+                if (endTime >= startTime && startTime >= 0 && startTime <= 23 && endTime <= 23) {   // make sure numbers are in given range
                     break;
                 } else {
                     IO.println("Invalid time period");
@@ -55,19 +60,19 @@ public class Main {
         double averageTemperature;
         try {
             averageTemperature = getAverageTemperature(coordinates, startTime, endTime);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException e) {      // api call failed for some reason outside of invalid input
             IO.println("Could not get weather data.");
             return;
         }
 
         // output average temperature
-        IO.println(String.format("%.2f", averageTemperature));
+        IO.println(String.format("%s, %s: Average Temperature over %d-%d: %.2f Fahrenheit", location, country, startTime, endTime, averageTemperature));
 
 
     }
 
     // takes in the city and outputs the json representation of the data
-    // send to extractCoordinates to get [latitude, longitude]
+    // send to extractCoordinates to get [latitude, longitude, country, city]
     public static String getLocationJSON(String city) throws Exception {
         try {
             city = city.replace(" ", "+");
@@ -83,27 +88,30 @@ public class Main {
         }
     }
 
-    // takes in the json representation of a location and extracts the [latitude, longitude]
-    public static double[] extractCoordinates(String text) {
+    // takes in the json representation of a location and extracts the [latitude, longitude, country, city]
+    // returns [-1] if the input was invalid
+    public static String[] extractCoordinates(String text) {
         try {
             JsonObject json = JsonParser.parseString(text).getAsJsonObject();
 
             if (!json.has("results")) {
-                return new double[] {-1};
+                return new String[] {"-1"};
             }
 
             JsonArray results = json.getAsJsonArray("results");
-            double latitude = results.get(0).getAsJsonObject().get("latitude").getAsDouble();
-            double longitude = results.get(0).getAsJsonObject().get("longitude").getAsDouble();
+            String latitude = results.get(0).getAsJsonObject().get("latitude").getAsString();
+            String longitude = results.get(0).getAsJsonObject().get("longitude").getAsString();
+            String country = results.get(0).getAsJsonObject().get("country").getAsString();
+            String city = results.get(0).getAsJsonObject().get("name").getAsString();
 
-            return new double[]{latitude, longitude};
+            return new String[]{latitude, longitude, country, city};
         } catch (Exception e) {
             throw new RuntimeException();
         }
     }
 
-    // outputs the latitude and longitude coordinates of the given city
-    public static double[] getCoordinates(String city) throws Exception {
+    // returns the latitude, longitude, and country of the given city
+    public static String[] getCoordinates(String city) throws Exception {
         return extractCoordinates(getLocationJSON(city));
     }
 
@@ -147,5 +155,6 @@ public class Main {
         }
         return sum / (end - start + 1);
     }
+
 }
 
