@@ -68,6 +68,18 @@ public class Main {
         // output average temperature
         IO.println(String.format("%s, %s: Average Temperature over %d-%d: %.2f Fahrenheit", location, country, startTime, endTime, averageTemperature));
 
+        // calculate recommended clothing level for given average temperature
+        if (averageTemperature >= 80) {
+            IO.println("Very warm. Recommended to wear breathable clothing such as a t-shirt and shorts.");
+        } else if (averageTemperature >= 65) {
+            IO.println("Pretty chilly. Recommended to wear long sleeves and pants, but not too warm.");
+        } else if (averageTemperature >= 50) {
+            IO.println("Getting cold. Recommended to wear warm clothes such as hoodies or heavy sweaters with thicker pants.");
+        } else if (averageTemperature >= 33) {
+            IO.println("Very cold but not freezing. Recommended to start layering or wear very thick clothes.");
+        } else if (averageTemperature <= 32) {
+            IO.println("Officially freezing. Recommended to layer warm clothes. A beanie and gloves are also appropriate.");
+        }
 
     }
 
