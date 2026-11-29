@@ -74,3 +74,4 @@ Output: Plain text
 - [ ] Retrieve humidity to affect the clothing recommendation
 
 # Demo
+https://youtu.be/kdNpo5ppyto
