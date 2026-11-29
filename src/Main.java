@@ -100,89 +100,75 @@ public class Main {
         }
     }
 
-    // takes in the city and outputs the json representation of the data
-    // send to extractCoordinates to get [latitude, longitude, country, city]
-    public static String getLocationJSON(String city) throws Exception {
+    // returns the latitude, longitude, country, and city of the given location
+    public static String[] getCoordinates(String city) throws Exception {
         try {
             city = city.replace(" ", "+");
             String url = "https://geocoding-api.open-meteo.com/v1/search?name=" + city + "&count=10&language=en&format=json";
 
+            // establish connection to API and retrieve data
             HttpClient client = HttpClient.newHttpClient();
             HttpRequest request = HttpRequest.newBuilder(URI.create(url)).build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-            return response.body();
-        } catch (Exception e) {
-            throw new RuntimeException();
-        }
-    }
+            String text = response.body();
 
-    // takes in the json representation of a location and extracts the [latitude, longitude, country, city]
-    // returns [-1] if the input was invalid
-    public static String[] extractCoordinates(String text) {
-        try {
+            // Parse retrieved text
             JsonObject json = JsonParser.parseString(text).getAsJsonObject();
 
+            // check if there was an error with the api response
             if (!json.has("results")) {
                 return new String[] {"-1"};
             }
 
+            // get data from response json
             JsonArray results = json.getAsJsonArray("results");
             String latitude = results.get(0).getAsJsonObject().get("latitude").getAsString();
             String longitude = results.get(0).getAsJsonObject().get("longitude").getAsString();
             String country = results.get(0).getAsJsonObject().get("country").getAsString();
-            String city = results.get(0).getAsJsonObject().get("name").getAsString();
+            String realCity = results.get(0).getAsJsonObject().get("name").getAsString();
 
-            return new String[]{latitude, longitude, country, city};
+            return new String[]{latitude, longitude, country, realCity};
         } catch (Exception e) {
+            // throw an error if there was a problem with the API call outside of invalid input
             throw new RuntimeException();
         }
-    }
 
-    // returns the latitude, longitude, and country of the given city
-    public static String[] getCoordinates(String city) throws Exception {
-        return extractCoordinates(getLocationJSON(city));
-    }
-
-    // takes in coordinates and outputs the json representation of the location's weather over the 24 hour time period
-    // send to extractTemperatures to extract the hourly temperatures into an array
-    public static String getTemperatureJSON(double[] coordinates) throws Exception {
-        try {
-            String url = "https://api.open-meteo.com/v1/forecast?latitude=" + coordinates[0] + "&longitude=" + coordinates[1] + "&hourly=temperature_2m&temperature_unit=fahrenheit&forecast_days=1&timezone=auto";
-
-            HttpClient client = HttpClient.newHttpClient();
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url)).build();
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-
-            return response.body();
-        } catch (Exception e) {
-            throw new RuntimeException();
-        }
-    }
-
-    // takes in the json representation of weather data and extracts the hourly temperature readings into an array
-    // send to getAverageTemperature to calculate the average temperature over a given time period
-    public static double[] extractTemperatures(String text) {
-        JsonObject json = JsonParser.parseString(text).getAsJsonObject();
-        JsonArray tempArray = json.getAsJsonObject("hourly").getAsJsonArray("temperature_2m");
-
-        double[] temperatures = new double[tempArray.size()];
-        for (int i = 0; i < tempArray.size(); i++) {
-            temperatures[i] = tempArray.get(i).getAsDouble();
-        }
-
-
-        return temperatures;
     }
 
     // outputs the average temperature over a given time period in the given location
     public static double getAverageTemperature(double[] coordinates, int start, int end) throws Exception {
-        double[] temperatures = extractTemperatures(getTemperatureJSON(coordinates));
-        double sum = 0;
-        for (int i = start; i <= end; i++) {
-            sum += temperatures[i];
+        try {
+            String url = "https://api.open-meteo.com/v1/forecast?latitude=" + coordinates[0] + "&longitude=" + coordinates[1] + "&hourly=temperature_2m&temperature_unit=fahrenheit&forecast_days=1&timezone=auto";
+
+            // establish connection to API and retrieve data
+            HttpClient client = HttpClient.newHttpClient();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url)).build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+            String text = response.body();
+
+            // Parse retrieved text
+            JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+            JsonArray tempArray = json.getAsJsonObject("hourly").getAsJsonArray("temperature_2m");
+
+            // transform the JsonArray to an array of doubles
+            double[] temperatures = new double[tempArray.size()];
+            for (int i = 0; i < tempArray.size(); i++) {
+                temperatures[i] = tempArray.get(i).getAsDouble();
+            }
+
+            // calculate the average temperature over the given time period
+            double sum = 0;
+            for (int i = start; i <= end; i++) {
+                sum += temperatures[i];
+            }
+            return sum / (end - start + 1);
+
+        } catch (Exception e) {
+            // throw an error if there was a problem with the API call outside of invalid input
+            throw new RuntimeException();
         }
-        return sum / (end - start + 1);
     }
 
     // returns the highest chance of rain at the given coordinates and in the given time period
@@ -190,20 +176,24 @@ public class Main {
         try {
             String url = "https://api.open-meteo.com/v1/forecast?latitude=" + coordinates[0] + "&longitude=" + coordinates[1] + "&hourly=precipitation_probability&forecast_days=1&timezone=auto";
 
+            // establish connection to API and retrieve data
             HttpClient client = HttpClient.newHttpClient();
             HttpRequest request = HttpRequest.newBuilder(URI.create(url)).build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
             String text = response.body();
 
+            // Parse retrieved text
             JsonObject json = JsonParser.parseString(text).getAsJsonObject();
             JsonArray tempArray = json.getAsJsonObject("hourly").getAsJsonArray("precipitation_probability");
 
+            // transform the JsonArray to an array of doubles
             double[] rainChances = new double[tempArray.size()];
             for (int i = 0; i < tempArray.size(); i++) {
                 rainChances[i] = tempArray.get(i).getAsDouble();
             }
 
+            // retrieve the highest chance of rain from the array over the given time period
             double highest = 0;
             for (int i = start; i <= end; i++) {
                 if (rainChances[i] > highest) {
@@ -212,6 +202,7 @@ public class Main {
             }
             return highest;
         } catch (Exception e) {
+            // throw an error if there was a problem with the API call outside of invalid input
             throw new RuntimeException();
         }
     }
